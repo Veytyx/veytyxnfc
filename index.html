@@ -85,6 +85,17 @@ const SUPABASE_URL = "ВСТАВЬ_PROJECT_URL";
 const SUPABASE_KEY = "ВСТАВЬ_PUBLISHABLE_KEY";
 
 const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+window.addEventListener("error", function(e) {
+  document.body.innerHTML +=
+    '<div style="background:#842d35;color:white;padding:20px;margin:20px;border-radius:12px;">Ошибка сайта: ' +
+    e.message + '</div>';
+});
+
+window.addEventListener("unhandledrejection", function(e) {
+  document.body.innerHTML +=
+    '<div style="background:#842d35;color:white;padding:20px;margin:20px;border-radius:12px;">Ошибка подключения: ' +
+    String(e.reason) + '</div>';
+});
 const $ = id => document.getElementById(id);
 let editingId = null;
 
