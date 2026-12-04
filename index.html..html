@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101116">
+<title>VeytyxNFC</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;padding:22px;background:#101116;color:#f5f5f7;font-family:Arial,sans-serif}
+.wrap{width:100%;max-width:680px;margin:28px auto}
+header{text-align:center;margin:0 0 24px}
+.brand{font-size:29px;font-weight:800;letter-spacing:.3px;margin:0}
+.sub{color:#a5a6af;margin:8px 0 0}
+.card{background:#1b1d25;border:1px solid #30323d;border-radius:16px;padding:20px;margin:14px 0}
+h2{font-size:20px;margin:0 0 16px}
+input,textarea{display:block;width:100%;padding:14px;margin:9px 0 13px;border:1px solid #3a3c48;border-radius:10px;background:#111219;color:#fff;font-size:16px}
+textarea{min-height:82px;resize:vertical}
+button,.action{display:block;width:100%;padding:14px 16px;margin-top:10px;border:0;border-radius:10px;background:#e33c49;color:#fff;text-align:center;text-decoration:none;font-weight:700;font-size:15px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+.secondary{background:#30323d}
+.danger{background:#8c3039}
+.note{font-size:13px;line-height:1.5;color:#a8a9b2}
+.status{padding:12px;border-radius:9px;background:#292b35;color:#eee;white-space:pre-wrap;overflow-wrap:anywhere}
+.item{border-top:1px solid #353743;padding:16px 0}
+.item:first-child{border-top:0}
+.item-name{font-weight:700;font-size:17px}
+.small{font-size:13px;color:#a5a6af;overflow-wrap:anywhere}
+.center{text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <p class="brand">VeytyxNFC</p>
+  <p class="sub">Страницы заведений и панель управления</p>
+</header>
+
+<section id="loginView" class="card">
+  <h2>Вход администратора</h2>
+  <form id="loginForm">
+    <input id="email" type="email" autocomplete="username" placeholder="Электронная почта" required>
+    <input id="password" type="password" autocomplete="current-password" placeholder="Пароль" required>
+    <button id="loginButton" type="submit">Войти</button>
+  </form>
+  <p id="loginStatus" class="note" role="status">Войдите с аккаунтом, который вы создали в Supabase.</p>
+</section>
+
+<section id="adminView" hidden>
+  <div class="card">
+    <h2 id="editorTitle">Добавить заведение</h2>
+    <form id="businessForm">
+      <input id="businessName" placeholder="Название заведения" required>
+      <input id="businessSlug" placeholder="Короткий адрес, например coffee" required>
+      <textarea id="description" placeholder="Описание (необязательно)"></textarea>
+      <input id="yandexUrl" type="url" placeholder="Ссылка на отзывы Яндекс">
+      <input id="gisUrl" type="url" placeholder="Ссылка на отзывы 2ГИС">
+      <input id="phone" placeholder="Телефон">
+      <input id="telegram" type="url" placeholder="Ссылка на Telegram">
+      <input id="vk" type="url" placeholder="Ссылка на VK">
+      <input id="otherUrl" type="url" placeholder="Другая ссылка">
+      <button id="saveButton" type="submit">Сохранить заведение</button>
+      <button id="cancelButton" type="button" class="secondary" hidden>Отменить редактирование</button>
+    </form>
+    <p id="formStatus" class="note" role="status"></p>
+  </div>
+  <div class="card">
+    <h2>Мои заведения</h2>
+    <div id="businessList" class="note">Загрузка...</div>
+  </div>
+  <button id="logoutButton" class="secondary" type="button">Выйти</button>
+</section>
+
+<section id="publicView" class="card center" hidden>
+  <h1 id="publicName"></h1>
+  <p id="publicDescription" class="sub"></p>
+  <div id="publicActions"></div>
+</section>
+
+<section id="notFoundView" class="card center" hidden>
+  <h2>Страница не найдена</h2>
+  <p class="sub">Проверьте ссылку или обратитесь к заведению.</p>
+</section>
+
+<section id="fatalView" class="card" hidden>
+  <h2>Не удалось запустить сайт</h2>
+  <p id="fatalMessage" class="status"></p>
+  <p class="note">Проверьте Project URL, Publishable key и доступность библиотеки Supabase. Не вставляйте Secret key в сайт.</p>
+</section>
+</div>
+
+<!-- ВСТАВЬ СВОЙ SUPABASE PROJECT URL И PUBLISHABLE KEY В СТРОКИ НИЖЕ -->
+<script>
+const SUPABASE_URL = "ВСТАВЬ_PROJECT_URL";
+const SUPABASE_PUBLISHABLE_KEY = "ВСТАВЬ_PUBLISHABLE_KEY";
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const views = ["loginView","adminView","publicView","notFoundView","fatalView"];
+  let supabaseClient = null;
+  let editingId = null;
+
+  function show(viewId) {
+    views.forEach(id => $(id).hidden = id !== viewId);
+  }
+  function status(id, message) { $(id).textContent = message || ""; }
+  function safeHttpUrl(raw) {
+    if (!raw) return "";
+    try {
+      const u = new URL(raw);
+      return (u.protocol === "https:" || u.protocol === "http:") ? u.href : "";
+    } catch { return ""; }
+  }
+  function addAction(parent, label, raw, phoneMode=false) {
+    if (!raw) return;
+    let href = phoneMode ? "tel:" + raw.replace(/[^\d+]/g,"") : safeHttpUrl(raw);
+    if (!href || (phoneMode && href === "tel:")) return;
+    const a = document.createElement("a");
+    a.className = "action";
+    a.textContent = label;
+    a.href = href;
+    if (!phoneMode) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+    parent.appendChild(a);
+  }
+  function showFatal(message) {
+    show("fatalView");
+    status("fatalMessage", message);
+  }
+  function validSlug(slug) { return /^[a-z0-9-]+$/.test(slug); }
+
+  async function loadPublic(slug) {
+    show("publicView");
+    const { data, error } = await supabaseClient
+      .from("businesses").select("name,slug,description,yandex_url,gis_url,phone,telegram,vk,other_url,is_published")
+      .eq("slug", slug).eq("is_published", true).maybeSingle();
+    if (error || !data) { show("notFoundView"); return; }
+    $("publicName").textContent = data.name || "";
+    $("publicDescription").textContent = data.description || "";
+    const box = $("publicActions");
+    box.replaceChildren();
+    addAction(box, "Оставить отзыв на Яндекс Картах", data.yandex_url);
+    addAction(box, "Оставить отзыв в 2ГИС", data.gis_url);
+    addAction(box, "Позвонить", data.phone, true);
+    addAction(box, "Telegram", data.telegram);
+    addAction(box, "ВКонтакте", data.vk);
+    addAction(box, "Другие ссылки", data.other_url);
+  }
+
+  async function loadBusinesses() {
+    status("formStatus", "");
+    $("businessList").textContent = "Загрузка...";
+    const { data, error } = await supabaseClient
+      .from("businesses").select("*").order("created_at", {ascending:false});
+    if (error) {
+      $("businessList").textContent = "Не удалось загрузить список: " + error.message;
+      return;
+    }
+    if (!data || data.length === 0) {
+      $("businessList").textContent = "Пока заведений нет. Добавьте первое выше.";
+      return;
+    }
+    const list = $("businessList");
+    list.replaceChildren();
+    data.forEach(b => {
+      const item = document.createElement("div");
+      item.className = "item";
+      const name = document.createElement("div");
+      name.className = "item-name";
+      name.textContent = b.name;
+      const slug = document.createElement("div");
+      slug.className = "small";
+      slug.textContent = "Адрес: " + b.slug + " · " + (b.is_published ? "Опубликовано" : "Скрыто");
+      const open = document.createElement("a");
+      open.className = "action secondary";
+      open.textContent = "Открыть страницу";
+      open.href = "?p=" + encodeURIComponent(b.slug);
+      open.target = "_blank";
+      const edit = document.createElement("button");
+      edit.className = "secondary";
+      edit.type = "button";
+      edit.textContent = "Редактировать";
+      edit.onclick = () => fillEditor(b);
+      const del = document.createElement("button");
+      del.className = "danger";
+      del.type = "button";
+      del.textContent = "Удалить";
+      del.onclick = () => deleteBusiness(b.id);
+      item.append(name, slug, open, edit, del);
+      list.append(item);
+    });
+  }
+
+  function fillEditor(b) {
+    editingId = b.id;
+    $("businessName").value = b.name || "";
+    $("businessSlug").value = b.slug || "";
+    $("description").value = b.description || "";
+    $("yandexUrl").value = b.yandex_url || "";
+    $("gisUrl").value = b.gis_url || "";
+    $("phone").value = b.phone || "";
+    $("telegram").value = b.telegram || "";
+    $("vk").value = b.vk || "";
+    $("otherUrl").value = b.other_url || "";
+    $("editorTitle").textContent = "Редактировать заведение";
+    $("saveButton").textContent = "Сохранить изменения";
+    $("cancelButton").hidden = false;
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
+
+  function resetEditor() {
+    editingId = null;
+    $("businessForm").reset();
+    $("editorTitle").textContent = "Добавить заведение";
+    $("saveButton").textContent = "Сохранить заведение";
+    $("cancelButton").hidden = true;
+  }
+
+  async function deleteBusiness(id) {
+    if (!window.confirm("Удалить это заведение?")) return;
+    const { error } = await supabaseClient.from("businesses").delete().eq("id", id);
+    if (error) { window.alert("Ошибка удаления: " + error.message); return; }
+    await loadBusinesses();
+  }
+
+  async function onLogin(event) {
+    event.preventDefault();
+    const button = $("loginButton");
+    button.disabled = true;
+    status("loginStatus", "Выполняется вход...");
+    try {
+      const { error } = await supabaseClient.auth.signInWithPassword({
+        email: $("email").value.trim(),
+        password: $("password").value
+      });
+      if (error) throw error;
+      show("adminView");
+      await loadBusinesses();
+    } catch (e) {
+      status("loginStatus", "Не удалось войти: " + (e.message || String(e)));
+    } finally { button.disabled = false; }
+  }
+
+  async function onSave(event) {
+    event.preventDefault();
+    const slug = $("businessSlug").value.trim().toLowerCase();
+    if (!validSlug(slug)) {
+      status("formStatus", "Короткий адрес должен содержать только английские буквы, цифры и дефис.");
+      return;
+    }
+    const record = {
+      name: $("businessName").value.trim(),
+      slug,
+      description: $("description").value.trim(),
+      yandex_url: $("yandexUrl").value.trim(),
+      gis_url: $("gisUrl").value.trim(),
+      phone: $("phone").value.trim(),
+      telegram: $("telegram").value.trim(),
+      vk: $("vk").value.trim(),
+      other_url: $("otherUrl").value.trim()
+    };
+    const button = $("saveButton");
+    button.disabled = true;
+    status("formStatus", "Сохраняю...");
+    try {
+      const result = editingId
+        ? await supabaseClient.from("businesses").update(record).eq("id", editingId)
+        : await supabaseClient.from("businesses").insert(record);
+      if (result.error) throw result.error;
+      status("formStatus", "Заведение сохранено.");
+      resetEditor();
+      await loadBusinesses();
+    } catch (e) {
+      status("formStatus", "Ошибка сохранения: " + (e.message || String(e)));
+    } finally { button.disabled = false; }
+  }
+
+  async function init() {
+    show("loginView"); // Форма видна даже если подключение к базе не загрузилось.
+    if (!window.supabase || !window.supabase.createClient) {
+      status("loginStatus", "Не загрузилась библиотека Supabase. Проверьте интернет или попробуйте позже.");
+      return;
+    }
+    if (SUPABASE_URL.includes("ВСТАВЬ_") || SUPABASE_PUBLISHABLE_KEY.includes("ВСТАВЬ_") ||
+        !SUPABASE_URL.startsWith("https://") || !SUPABASE_PUBLISHABLE_KEY) {
+      status("loginStatus", "Сначала вставьте Project URL и Publishable key в код сайта.");
+      return;
+    }
+    try {
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+      const params = new URLSearchParams(location.search);
+      const slug = params.get("p");
+      if (slug) {
+        await loadPublic(slug);
+        return;
+      }
+      const { data, error } = await supabaseClient.auth.getSession();
+      if (error) throw error;
+      if (data.session) {
+        show("adminView");
+        await loadBusinesses();
+      } else {
+        show("loginView");
+      }
+      supabaseClient.auth.onAuthStateChange((_event, session) => {
+        if (new URLSearchParams(location.search).has("p")) return;
+        if (session) {
+          show("adminView");
+          loadBusinesses();
+        } else {
+          show("loginView");
+        }
+      });
+    } catch (e) {
+      status("loginStatus", "Ошибка запуска: " + (e.message || String(e)));
+    }
+  }
+
+  $("loginForm").addEventListener("submit", onLogin);
+  $("businessForm").addEventListener("submit", onSave);
+  $("cancelButton").addEventListener("click", resetEditor);
+  $("logoutButton").addEventListener("click", async () => {
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) status("formStatus", "Ошибка выхода: " + error.message);
+    else show("loginView");
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>
