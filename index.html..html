@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101116">
+<title>VeytyxNFC — панель управления</title>
+<style>
+:root{color-scheme:dark;--bg:#101116;--panel:#1b1d25;--panel2:#242733;--line:#343744;--text:#f5f6fa;--muted:#a8adbb;--accent:#e53945;--green:#32c783}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{width:min(920px,100%);margin:0 auto;padding:24px 16px 60px}
+header{display:flex;align-items:center;gap:12px;margin:6px 0 28px}
+.logo{width:42px;height:42px;border-radius:13px;background:var(--accent);display:grid;place-items:center;font-weight:900;font-size:19px}
+.brand{font-weight:850;font-size:21px;letter-spacing:.3px}
+.sub{color:var(--muted);font-size:13px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0}
+h1{font-size:25px;margin:0 0 5px}h2{font-size:19px;margin:0 0 14px}
+p{margin:6px 0 14px;color:var(--muted)}
+label{display:block;color:var(--muted);font-size:13px;margin:12px 0 5px}
+input,textarea{width:100%;background:#11131a;border:1px solid var(--line);border-radius:11px;padding:12px;color:var(--text);font:inherit;outline:none}
+input:focus,textarea:focus{border-color:var(--accent)}
+textarea{min-height:70px;resize:vertical}
+button,.button{border:0;border-radius:11px;background:var(--accent);color:white;padding:12px 16px;font-weight:750;font-size:15px;cursor:pointer}
+button.secondary{background:var(--panel2);border:1px solid var(--line)}
+button.danger{background:#57252c}
+button:disabled{opacity:.55;cursor:wait}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1}
+.status{font-size:14px;color:var(--muted);margin-top:12px;white-space:pre-wrap}
+.status.error{color:#ff858b}.status.ok{color:var(--green)}
+.hidden{display:none!important}
+.business{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:#151720}
+.business strong{font-size:17px}
+.small{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+a{color:#ff7c84}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.actions button{padding:9px 12px;font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.public{max-width:520px;margin:30px auto;text-align:center}
+.public h1{font-size:28px}
+.public .link{display:block;text-decoration:none;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px;margin:11px 0;color:white;font-weight:750}
+.public .link.primary{background:var(--accent);border-color:var(--accent)}
+.note{font-size:12px;color:var(--muted);text-align:center;margin-top:20px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.wrap{padding:18px 13px 40px}.card{padding:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo">V</div>
+  <div><div class="brand">VeytyxNFC</div><div class="sub">NFC Business Pages</div></div>
+</header>
+
+<section id="loginView" class="card">
+  <h1>Вход в панель</h1>
+  <p>Управление страницами заведений</p>
+  <form id="loginForm">
+    <label for="email">Электронная почта</label>
+    <input id="email" type="email" autocomplete="username" required placeholder="you@example.com">
+    <label for="password">Пароль</label>
+    <input id="password" type="password" autocomplete="current-password" required placeholder="Ваш пароль">
+    <div style="margin-top:16px"><button id="loginBtn" type="submit">Войти</button></div>
+  </form>
+  <div id="loginStatus" class="status"></div>
+</section>
+
+<section id="adminView" class="hidden">
+  <div class="card">
+    <div class="row"><div><h1>Панель управления</h1><p>Добавляй и редактируй страницы бизнеса</p></div><button id="logoutBtn" class="secondary" style="flex:0 0 auto">Выйти</button></div>
+  </div>
+  <div class="card">
+    <h2 id="formTitle">Добавить заведение</h2>
+    <form id="businessForm">
+      <input id="businessId" type="hidden">
+      <label for="name">Название заведения *</label><input id="name" required placeholder="Например, Призма оптика">
+      <label for="slug">Адрес страницы (slug) *</label><input id="slug" required placeholder="prizma-optika">
+      <label for="description">Короткое описание</label><textarea id="description" placeholder="Будем рады вашему отзыву"></textarea>
+      <div class="grid">
+        <div><label for="yandex_url">Ссылка на отзывы Яндекс Карт</label><input id="yandex_url" type="url" placeholder="https://yandex.ru/maps/..."></div>
+        <div><label for="gis_url">Ссылка на отзывы 2ГИС</label><input id="gis_url" type="url" placeholder="https://2gis.ru/..."></div>
+        <div><label for="phone">Телефон</label><input id="phone" placeholder="+7..."></div>
+        <div><label for="telegram">Telegram (ссылка)</label><input id="telegram" placeholder="https://t.me/..."></div>
+        <div><label for="vk">ВКонтакте (ссылка)</label><input id="vk" placeholder="https://vk.com/..."></div>
+        <div><label for="other_url">Другая ссылка</label><input id="other_url" type="url" placeholder="https://..."></div>
+      </div>
+      <label style="display:flex;gap:9px;align-items:center"><input id="is_published" type="checkbox" checked style="width:auto"> Опубликовать страницу</label>
+      <div class="actions"><button id="saveBtn" type="submit">Сохранить заведение</button><button id="cancelEdit" type="button" class="secondary hidden">Отмена</button></div>
+    </form>
+    <div id="formStatus" class="status"></div>
+  </div>
+  <div class="card">
+    <div class="row"><h2 style="margin:0">Мои заведения</h2><button id="refreshBtn" class="secondary" style="flex:0 0 auto">Обновить</button></div>
+    <div id="businessList" class="status">Загрузка...</div>
+  </div>
+</section>
+
+<section id="publicView" class="public hidden">
+  <div class="card">
+    <h1 id="publicName">Заведение</h1>
+    <p id="publicDescription"></p>
+    <div id="publicLinks"></div>
+  </div>
+  <div class="note">Страница создана с помощью VeytyxNFC</div>
+</section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(() => {
+  const SUPABASE_URL = "https://tmvojdjswnsdxrjnzowc.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_XtiSCrXsHMmIAB1WN8ERuQ_F4lANAml";
+  const $ = id => document.getElementById(id);
+  const views = ["loginView","adminView","publicView"];
+  let db = null;
+
+  function show(view){
+    views.forEach(id => $(id).classList.toggle("hidden", id !== view));
+  }
+  function status(id,message,type=""){
+    const el=$(id); el.textContent=message; el.className="status"+(type?" "+type:"");
+  }
+  function safeSlug(value){
+    return value.toLowerCase().trim().replace(/ё/g,"e").replace(/[^a-z0-9а-я-]+/gi,"-").replace(/-+/g,"-").replace(/^-|-$/g,"");
+  }
+  function value(id){return $(id).value.trim();}
+  function resetForm(){
+    $("businessForm").reset(); $("businessId").value=""; $("is_published").checked=true;
+    $("formTitle").textContent="Добавить заведение"; $("saveBtn").textContent="Сохранить заведение";
+    $("cancelEdit").classList.add("hidden"); status("formStatus","");
+  }
+  function editBusiness(b){
+    $("businessId").value=b.id||"";
+    ["name","slug","description","yandex_url","gis_url","phone","telegram","vk","other_url"].forEach(k=>$(k).value=b[k]||"");
+    $("is_published").checked=b.is_published!==false;
+    $("formTitle").textContent="Редактировать заведение";
+    $("saveBtn").textContent="Сохранить изменения"; $("cancelEdit").classList.remove("hidden");
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+  async function loadBusinesses(){
+    status("businessList","Загрузка...");
+    const {data,error}=await db.from("businesses").select("*").order("created_at",{ascending:false});
+    if(error){status("businessList","Не удалось загрузить: "+error.message,"error");return;}
+    if(!data.length){status("businessList","Пока заведений нет. Добавь первое через форму выше.");return;}
+    const list=$("businessList"); list.innerHTML="";
+    data.forEach(b=>{
+      const card=document.createElement("div");card.className="business";
+      const title=document.createElement("strong");title.textContent=b.name||"Без названия";
+      const slug=document.createElement("div");slug.className="small";slug.textContent="Адрес: "+location.origin+location.pathname+"?p="+b.slug;
+      const state=document.createElement("div");state.className="small";state.textContent=b.is_published===false?"Не опубликовано":"Опубликовано";
+      const actions=document.createElement("div");actions.className="actions";
+      const edit=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="Изменить";edit.onclick=()=>editBusiness(b);
+      const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="Открыть страницу";open.onclick=()=>window.open("?p="+encodeURIComponent(b.slug),"_blank");
+      const del=document.createElement("button");del.type="button";del.className="danger";del.textContent="Удалить";del.onclick=()=>deleteBusiness(b);
+      actions.append(edit,open,del);card.append(title,slug,state,actions);list.append(card);
+    });
+  }
+  async function deleteBusiness(b){
+    if(!confirm('Удалить "'+b.name+'"?'))return;
+    const {error}=await db.from("businesses").delete().eq("id",b.id);
+    if(error){alert("Ошибка удаления: "+error.message);return;}
+    await loadBusinesses();
+  }
+  async function loadPublicPage(slug){
+    show("publicView");
+    const {data,error}=await db.from("businesses").select("*").eq("slug",slug).eq("is_published",true).maybeSingle();
+    if(error||!data){
+      $("publicName").textContent="Страница не найдена";
+      $("publicDescription").textContent="Проверьте ссылку или обратитесь к заведению.";
+      $("publicLinks").innerHTML="";return;
+    }
+    $("publicName").textContent=data.name||"Заведение";
+    $("publicDescription").textContent=data.description||"Будем рады вашему отзыву!";
+    const links=$("publicLinks");links.innerHTML="";
+    const add=(label,url,primary=false)=>{
+      if(!url)return;
+      const a=document.createElement("a");a.className="link"+(primary?" primary":"");a.textContent=label;a.href=url;a.target="_blank";a.rel="noopener noreferrer";links.append(a);
+    };
+    add("Оставить отзыв на Яндекс Картах",data.yandex_url,true);
+    add("Оставить отзыв в 2ГИС",data.gis_url,!data.yandex_url);
+    if(data.phone)add("Позвонить", "tel:"+data.phone);
+    add("Telegram",data.telegram);add("ВКонтакте",data.vk);add("Перейти по ссылке",data.other_url);
+    if(!links.children.length){const p=document.createElement("p");p.textContent="Ссылки пока не добавлены.";links.append(p);}
+  }
+  async function start(){
+    try{
+      if(!window.supabase){status("loginStatus","Не удалось загрузить библиотеку Supabase. Проверь интернет и обнови страницу.","error");return;}
+      db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+      const params=new URLSearchParams(location.search);
+      const slug=params.get("p");
+      if(slug){await loadPublicPage(slug);return;}
+      const {data,error}=await db.auth.getSession();
+      if(error)throw error;
+      if(data.session){show("adminView");await loadBusinesses();}
+      else show("loginView");
+    }catch(e){show("loginView");status("loginStatus","Ошибка запуска: "+(e.message||e),"error");}
+  }
+  $("loginForm").addEventListener("submit",async e=>{
+    e.preventDefault();const btn=$("loginBtn");btn.disabled=true;status("loginStatus","Входим...");
+    try{
+      const {data,error}=await db.auth.signInWithPassword({email:value("email"),password:$("password").value});
+      if(error)throw error;
+      if(!data.session)throw new Error("Сессия не создана");
+      show("adminView");status("loginStatus","");await loadBusinesses();
+    }catch(err){status("loginStatus","Не удалось войти: "+err.message,"error");}
+    finally{btn.disabled=false;}
+  });
+  $("logoutBtn").onclick=async()=>{await db.auth.signOut();show("loginView");};
+  $("refreshBtn").onclick=loadBusinesses;
+  $("cancelEdit").onclick=resetForm;
+  $("name").addEventListener("input",()=>{if(!$("businessId").value&&!value("slug"))$("slug").value=safeSlug(value("name"));});
+  $("businessForm").addEventListener("submit",async e=>{
+    e.preventDefault();const btn=$("saveBtn");btn.disabled=true;status("formStatus","Сохраняем...");
+    const payload={name:value("name"),slug:value("slug"),description:value("description"),yandex_url:value("yandex_url"),gis_url:value("gis_url"),phone:value("phone"),telegram:value("telegram"),vk:value("vk"),other_url:value("other_url"),is_published:$("is_published").checked};
+    try{
+      let result;
+      if($("businessId").value)result=await db.from("businesses").update(payload).eq("id",$("businessId").value);
+      else result=await db.from("businesses").insert(payload);
+      if(result.error)throw result.error;
+      resetForm();status("formStatus","Сохранено!","ok");await loadBusinesses();
+    }catch(err){status("formStatus","Ошибка сохранения: "+err.message,"error");}
+    finally{btn.disabled=false;}
+  });
+  show("loginView");
+  start();
+})();
+</script>
+</body>
+</html>
