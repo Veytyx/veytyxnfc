@@ -81,6 +81,10 @@ button,.link{display:block;width:100%;padding:14px;border:0;border-radius:9px;ba
 </div>
 
 <script>
+window.onerror = function(message) {
+  document.body.innerHTML +=
+    '<div style="color:white;background:#842d35;padding:20px;margin:20px;">Ошибка: ' + message + '</div>';
+};
 const SUPABASE_URL = "ВСТАВЬ_PROJECT_URL";
 const SUPABASE_KEY = "ВСТАВЬ_PUBLISHABLE_KEY";
 
